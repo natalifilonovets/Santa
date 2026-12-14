@@ -988,7 +988,7 @@ function play(l=s.l){
  if(l!==s.l)Object.assign(s,{l,x:205,y:220})
  saved=true;mode='fly';gift=null;finish=0;vx=vy=0;cam=cameraGoal();fx=[];target=null;save()
  ui.innerHTML='<header>'+btn('pause',names[l]+' II')+'<b id=count></b><b id=left></b><b><img width=23 src="'+files["assets/sprites/star.png"]+'" > <span></span></b>'+lifeMeter()+btn('route','Map')+btn('new','Restart')+audio()+'</header><output></output><nav>'+['Up','Left','Down','Right'].map((a,i)=>'<button aria-label="'+a+'" data-key="Arrow'+a+'">'+'↑←↓→'[i]+'</button>').join('')+'</nav><article><div></div>'+btn('action','Drop gift','red')+'</article>'
- impact=null;passing=[];flightNumber=0;nextVisitor=t;slowUntil=0
+ impact=null;passing=[];flightNumber=0;nextVisitor=t+3;slowUntil=0
  hud();toast('Dodge the pairs! • Dive below the roofs ↓',2.8)
 }
 function hud(){
@@ -1197,14 +1197,15 @@ function launchPair(){
   passing.push({...type,speed,width:Math.round(types[n%2].width*(i ? .62 : 1)),
    x:teamX()+dir*(distance+i*115),y:lane,lane,heading,start:t,hit:false})
  }
- nextVisitor=t+[3,2.6,2.2][s.l]
+ nextVisitor=t+[8,7,6][s.l]
 }
 function moveTeam(d){
  s.y=clamp(s.y+d*vy,115,530)
  s.x=clamp(s.x+d*vx,140,2940)
- const last=passing[passing.length-1]
- const clearAhead=last&&(last.heading===dir||(last.x-teamX())*dir<0)
- if(!gift&&passing.length<=4&&(t>=nextVisitor||clearAhead))launchPair()
+ const origin=releasePoint().x
+ const delivering=gift||houses().some(i=>!s.done.includes(i)&&(Math.abs(origin-X(i))<115||aligned(i)))
+ if(delivering&&(gift||Math.abs(vx)<160))nextVisitor=Math.max(nextVisitor,t+2)
+ if(!passing.length&&t>=nextVisitor)launchPair()
  for(let i=passing.length-1;i>=0;i--){
   const bird=passing[i]
   const age=t-bird.start
@@ -1217,10 +1218,13 @@ function moveTeam(d){
    const halfHeight=bird.width*art[bird.key].height/art[bird.key].width*.36
    const contact=[[-80,4,53,39],[24,7,29,32],[101,7,31,32]].some(([x,y,rx,ry])=>
     ((dx-x)/(rx+bird.width*.36))**2+((dy-y)/(ry+halfHeight))**2<=1)
-   if(contact&&s.lives&&t>=slowUntil+.5)bump(bird)
+   if(contact&&!delivering&&s.lives&&t>=slowUntil+.5)bump(bird)
   }
   const gone=bird.heading<0?bird.x<cam-100:bird.x>cam+W+100
-  if(gone||age>12)passing.splice(i,1)
+  if(gone||age>12){
+   passing.splice(i,1)
+   if(!passing.length)nextVisitor=Math.max(nextVisitor,t+2)
+  }
  }
 }
 function drawWarning(bird){
