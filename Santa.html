@@ -714,6 +714,7 @@ function refreshCookie(){
   input.value=p?p[prop]:input.defaultValue
   $('#'+prop+'Value').textContent=input.value+(prop==='size'?'%':'°')
  }
+ $('#duplicate').disabled=!p||!p.id.startsWith('candy')
  $('#erase').disabled=!p;$('#undo').disabled=!undo.length
 }
 function newPartId(kind){
@@ -753,13 +754,29 @@ function decorate(back){
  chosen=null;placing=false;undo=[]
  modal('<div class="studio"><canvas id="board" aria-label="My gingerbread house" width="1000" height="1000"></canvas><div class="tools"><h2>My gingerbread house</h2>'+
  counter('pane','Windows')+counter('door','Doors')+
- '<p>'+(s.done.length?'Pick a sweet once. Tap empty spots to add copies. Drag a sweet to move it.':'Add windows and doors. Deliver gifts to earn sweets!')+'</p><div class="tray">'+s.done.map(i=>'<button data-piece="candy'+i+'" title="'+candies[i]+'">'+picture('candy'+i,candies[i])+'</button>').join('')+'</div>'+
- '<div class="inspector"><strong id="partName"></strong>'+slider('size','Size',30,210,100)+slider('angle','Turn',-180,180,0)+'</div><button id="erase">Remove</button><button id="undo">Undo</button>'+btn('photo','Save picture')+btn(back,back==='finishGame'?'Light it up!':'Done','red')+'</div></div>')
+ '<p>'+(s.done.length?'Tap a sweet to add one. Tap again for more. Drag to move.':'Add windows and doors. Deliver gifts to earn sweets!')+'</p><div class="tray">'+s.done.map(i=>'<button data-piece="candy'+i+'" title="'+candies[i]+'">'+picture('candy'+i,candies[i])+'</button>').join('')+'</div>'+
+ '<div class="inspector"><strong id="partName"></strong>'+slider('size','Size',30,210,100)+slider('angle','Turn',-180,180,0)+'</div><button id="duplicate">+ Copy</button><button id="erase">Remove</button><button id="undo">Undo</button>'+btn('photo','Save picture')+btn(back,back==='finishGame'?'Light it up!':'Done','red')+'</div></div>')
  const board=$('#board')
  for(const kind of ['pane','door']){
   $('#'+kind+'More').onclick=()=>addPart(kind)
   $('#'+kind+'Less').onclick=()=>removePart(pieces.filter(p=>kindOf(p.id)===kind).pop())
  }
+ function addSweet(kind,source=null){
+  const before=snapshot()
+  chosen=newPartId(kind);placing=true
+  const p={...makePiece(chosen,.5,.5),...source,id:chosen}
+  // Prefer empty spots across the roof, then the walls.
+  const slots=[.39,.53,.67,.81,.25].flatMap(y=>
+   (y===.25?[.5,.36,.64]:[.5,.36,.64,.22,.78]).map(x=>[x,y]))
+  const pos=slots.find(([x,y])=>pieces.every(a=>Math.hypot(a.x-x,a.y-y)>.125))
+  if(pos)[p.x,p.y]=pos
+  else{
+   p.x=.2+.6*((pieces.length*.618)%1)
+   p.y=.3+.5*((pieces.length*.414)%1)
+  }
+  contain(p);pieces.push(p);commit(before)
+ }
+ $('#duplicate').onclick=()=>{const p=current();if(p)addSweet(kindOf(p.id),p)}
  $('#erase').onclick=()=>removePart(current())
  $('#undo').onclick=()=>{
   const last=undo.pop();if(!last)return
@@ -804,11 +821,17 @@ function decorate(back){
  function end(e){
   if(!dragPart||dragPart.pointer!==e.pointerId)return
   if(e.type==='pointerup')move(e)
-  commit(dragPart.before);dragPart=null
+  const before=dragPart.before
+  dragPart=null
+  if(!current()&&e.currentTarget.dataset.piece){
+   chosen=before.chosen
+   if(e.type==='pointerup')addSweet(e.currentTarget.dataset.piece)
+   else{placing=false;refreshCookie()}
+  }else commit(before)
  }
  for(const b of dlg.querySelectorAll('[data-piece]')){
   b.onpointerdown=e=>{placing=true;start(e,newPartId(b.dataset.piece),true)}
-  b.onclick=e=>{if(!e.detail){chosen=newPartId(b.dataset.piece);placing=true;refreshCookie()}}
+  b.onclick=e=>{if(!e.detail)addSweet(b.dataset.piece)}
  }
  board.onpointerdown=e=>{
   const p=hit(...point(e))
@@ -817,7 +840,7 @@ function decorate(back){
   else{chosen=null;refreshCookie()}
  }
  for(const el of [board,...dlg.querySelectorAll('[data-piece]')]){
-  el.onpointermove=move;el.onpointerup=end;el.onpointercancel=end
+  el.onpointermove=move;el.onpointerup=end;el.onpointercancel=end;el.onlostpointercapture=end
  }
  refreshCookie()
 }
