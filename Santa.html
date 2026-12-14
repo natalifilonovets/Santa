@@ -657,7 +657,7 @@ function restartLesson(l){
 // Each piece has its own normalized position, scale and rotation.
 let pieces=[],placing=false
 const kindOf=id=>id.split('-')[0]
-const pieceName=id=>id.startsWith('candy')?candies[Number(id.slice(5))]:kindOf(id)==='pane'?'Window':'Door'
+const pieceName=id=>id.startsWith('candy')?candies[Number(kindOf(id).slice(5))]:kindOf(id)==='pane'?'Window':'Door'
 const current=()=>pieces.find(p=>p.id===chosen)
 const makePiece=(id,x,y)=>({id,x,y,size:100,angle:0})
 const countParts=kind=>pieces.filter(p=>kindOf(p.id)===kind).length
@@ -698,8 +698,8 @@ function refreshCookie(){
  drawCookie($('#board').getContext('2d'))
  const p=current()
  for(const b of dlg.querySelectorAll('[data-piece]')){
-  b.setAttribute('aria-pressed',String(b.dataset.piece===chosen))
-  b.classList.toggle('used',pieces.some(a=>a.id===b.dataset.piece))
+  b.setAttribute('aria-pressed',String(!!chosen&&b.dataset.piece===kindOf(chosen)))
+  b.classList.toggle('used',countParts(b.dataset.piece)>0)
  }
  for(const kind of ['pane','door']){
   const count=countParts(kind)
@@ -716,11 +716,14 @@ function refreshCookie(){
  }
  $('#erase').disabled=!p;$('#undo').disabled=!undo.length
 }
-function addPart(kind){
- const before=snapshot(),door=kind==='door',n=countParts(kind)
+function newPartId(kind){
  let k=0
  while(pieces.some(p=>p.id===kind+'-'+k))k++
- chosen=kind+'-'+k;placing=false
+ return kind+'-'+k
+}
+function addPart(kind){
+ const before=snapshot(),door=kind==='door',n=countParts(kind)
+ chosen=newPartId(kind);placing=false
  const slots=door?[[.5,.72],[.7,.72],[.3,.72],[.84,.72],[.16,.72],[.5,.42]]:
  [[.25,.66],[.75,.66],[.5,.33],[.34,.48],[.66,.48],[.5,.49],[.19,.49],[.81,.49],[.25,.81],[.75,.81],[.41,.64],[.59,.64]]
  const pos=slots.find(([x,y])=>!pieces.some(p=>kindOf(p.id)===kind&&Math.hypot(p.x-x,p.y-y)<.09))||slots[n]
@@ -750,7 +753,7 @@ function decorate(back){
  chosen=null;placing=false;undo=[]
  modal('<div class="studio"><canvas id="board" aria-label="My gingerbread house" width="1000" height="1000"></canvas><div class="tools"><h2>My gingerbread house</h2>'+
  counter('pane','Windows')+counter('door','Doors')+
- '<p>'+(s.done.length?'Pick a sweet and tap the house. Drag to move.':'Add windows and doors. Deliver gifts to earn sweets!')+'</p><div class="tray">'+s.done.map(i=>'<button data-piece="candy'+i+'" title="'+candies[i]+'">'+picture('candy'+i,candies[i])+'</button>').join('')+'</div>'+
+ '<p>'+(s.done.length?'Pick a sweet and tap the house. Pick it again to add another.':'Add windows and doors. Deliver gifts to earn sweets!')+'</p><div class="tray">'+s.done.map(i=>'<button data-piece="candy'+i+'" title="'+candies[i]+'">'+picture('candy'+i,candies[i])+'</button>').join('')+'</div>'+
  '<div class="inspector"><strong id="partName"></strong>'+slider('size','Size',30,210,100)+slider('angle','Turn',-180,180,0)+'</div><button id="erase">Remove</button><button id="undo">Undo</button>'+btn('photo','Save picture')+btn(back,back==='finishGame'?'Light it up!':'Done','red')+'</div></div>')
  const board=$('#board')
  for(const kind of ['pane','door']){
@@ -804,8 +807,8 @@ function decorate(back){
   commit(dragPart.before);dragPart=null
  }
  for(const b of dlg.querySelectorAll('[data-piece]')){
-  b.onpointerdown=e=>{placing=true;start(e,b.dataset.piece,true)}
-  b.onclick=e=>{if(!e.detail){chosen=b.dataset.piece;placing=true;refreshCookie()}}
+  b.onpointerdown=e=>{placing=true;start(e,newPartId(b.dataset.piece),true)}
+  b.onclick=e=>{if(!e.detail){chosen=newPartId(b.dataset.piece);placing=true;refreshCookie()}}
  }
  board.onpointerdown=e=>{
   const p=hit(...point(e))
@@ -889,7 +892,7 @@ function startLesson(){
  dlg.close();restartLesson(l)
 }
 function lessonEnd(){
- modal('<h2>Lesson complete!</h2><p>'+s.done.length+' English missions completed</p>'+(lesson.teams?'<p>Red '+lesson.scores[0]+' · Green '+lesson.scores[1]+'</p>':'')+(lesson.missed.size?btn('review','Practise again','red'):'')+btn('menu','Back to menu'))
+ modal('<h2>Lesson complete!</h2><p>'+s.done.length+' English missions completed</p>'+(lesson.teams?'<p>Red '+lesson.scores[0]+' · Green '+lesson.scores[1]+'</p>':'')+(lesson.missed.size?btn('review','Practise again','red'):'')+btn('route','Journey map','red')+btn('menu','Back to menu'))
 }
 function review(){
  lesson.pool=[...lesson.missed];lesson.missed.clear();lesson.scores=[0,0]
@@ -1014,7 +1017,7 @@ function quiz(i,feedback=''){
  if(s.ready.includes(i)&&!s.done.includes(i))return toyShelf(i)
  const q=question(i),order=q.type==='order',w=words[i]??=[],ok=s.done.includes(i),token=id=>q.options.find(o=>o.id===id).text
  const strip=(a,k)=>a.map(id=>btn(k+id,token(id),order?'word':'choice')).join('')
- modal('<div class=quiz>'+letter(i,ok)+'<div>'+btn('close','×','close')+'House '+num(i)+(window.speechSynthesis?btn('listen',ok?'Hear answer':'Listen'):'')+'<small id=listenStatus></small>'+'<p>'+q.instruction+'</p><h2>'+q.prompt+'</h2>'+(ok?'<h2>Great job! Gift delivered!</h2><p>'+q.explanation+'</p>'+btn('close','Back to the sleigh','red'):
+ modal('<div class=quiz>'+letter(i,ok)+'<div>'+btn('close','×','close')+'House '+num(i)+(window.speechSynthesis?btn('listen',ok?'Hear answer':'Listen'):'')+'<small id=listenStatus></small>'+'<p>'+q.instruction+'</p><h2>'+q.prompt+'</h2>'+(ok?'<h2>Great job! Gift delivered!</h2><p>'+q.explanation+'</p>'+(complete(s.l)?btn('close',lesson?'Lesson results':s.done.length===15?'Decorate my house':'Journey map','red'):btn('close','Back to the sleigh','red')+btn('route','Journey map')):
  (order?'<div class=line>'+strip(w,'r')+q.end+'</div>':'')+strip(s.orders[i].filter(id=>!w.includes(id)),'o')+(order?'<br>'+btn('clear','Clear')+btn('check','Check','red'):'')+'<small role=status>'+feedback+'</small>')+'</div></div>')
  dlg.querySelectorAll('.line button').forEach(b=>{b.onpointerdown=e=>{drag=[+b.dataset.a.slice(1),e.clientX,e.clientY]}})
 }
@@ -1063,20 +1066,21 @@ document.onclick=e=>{
  if(a==='help')return modal('<h2>How to play</h2><p>Use arrows, WASD or the flight buttons. Dodge the flying visitors. Dive below the rooftops to hide, then fly back up to deliver. Each bump drains a little energy. Rest to refill an empty bar. Aim the stars at a chimney. When you see Drop now!, press Space or tap Drop gift. Solve the puzzle, then choose the toy from the letter. Missed? Try again for free!</p><p>Collect stars for decorations. Tap Map to travel or the location name to pause.</p>'+btn('close','Got it','red'))
  if(a==='action'){e.target.blur();return action()}
  if(a==='pause'){e.target.blur();return pause()}
- if(dlg.querySelector('.quiz')&&a!=='close')return answer(a)
+ if(dlg.open&&dlg.querySelector('.quiz')&&a!=='close')return answer(a)
  keys={};dlg.close();document.activeElement?.blur();window.speechSynthesis?.cancel()
+ if(a==='close'&&finish&&dlg.querySelector('.quiz')&&s.done.length<15)return finishLocation()
  if(a==='refill'){
   s.lives=maxHealth;passing=[];impact=null;nextVisitor=t+2;slowUntil=0
   save();updateLives();tone(523,659,784);toast('Ready to fly!',1.5);return
  }
  if(a==='final')return menu(true)
  if(a==='reset'){bad=false;dir=1;anim={};selected=null;if(lesson)return restartLesson(s.l);s={...fresh(),sound:s.sound};words={};bad=false;play()}
- if(a==='play')play()
+ if(a==='play'){play();if(complete(s.l))route()}
  if(a==='menu'){if(saved)save();menu()}
  if(/^l\d/.test(a))travel(+a[1])
 
 }
-dlg.oncancel=e=>{keys={};if(dlg.querySelector('[data-a=refill]')){e.preventDefault();return}window.speechSynthesis?.cancel();if($('#board')&&returning==='finishGame'){e.preventDefault();dlg.close();menu(true)}else if(lesson&&complete(s.l)){e.preventDefault();dlg.close();exitLesson()}};dlg.onclose=()=>{document.activeElement?.blur();if(mode==='fly'&&s.pending.includes(target))toast(s.ready.includes(target)?'Press Space to choose a gift':'Press Space to finish the puzzle')}
+dlg.oncancel=e=>{keys={};if(dlg.querySelector('[data-a=refill]')){e.preventDefault();return}window.speechSynthesis?.cancel();if($('#board')&&returning==='finishGame'){e.preventDefault();dlg.close();menu(true)}else if(finish&&dlg.querySelector('.quiz')&&s.done.length<15){e.preventDefault();finishLocation()}};dlg.onclose=()=>{document.activeElement?.blur();if(mode==='fly'&&s.pending.includes(target))toast(s.ready.includes(target)?'Press Space to choose a gift':'Press Space to finish the puzzle')}
 onkeydown=e=>{
  sound()
  if(dlg.open||mode!=='fly'||finish||!s.lives)return
@@ -1259,6 +1263,12 @@ function drawVisitors(j){
   c.restore()
  }
 }
+function finishLocation(){
+  finish=0;s.y=Math.max(115,s.y);save()
+  if(lesson)lessonEnd()
+  else if(s.done.length===15)decorate('finishGame')
+  else route()
+}
 function tick(d){
  if(!s.lives){
   if(!impact||t-impact.time>=.85)rest()
@@ -1268,10 +1278,7 @@ function tick(d){
  $('article button').disabled=true
  s.y=Math.max(108,s.y-d*50)
  if(t>finish){
-  finish=0;s.y=Math.max(115,s.y);save()
-  if(lesson)lessonEnd()
-  else if(s.done.length===15)decorate('finishGame')
-  else route()
+  finishLocation()
  }
  return
  }
