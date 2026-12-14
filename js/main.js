@@ -185,7 +185,7 @@ function refreshCookie(){
  drawCookie($('#board').getContext('2d'))
  const p=current()
  for(const b of dlg.querySelectorAll('[data-piece]')){
-  b.setAttribute('aria-pressed',String(!!chosen&&b.dataset.piece===kindOf(chosen)))
+  b.setAttribute('aria-pressed',String(placing&&!!chosen&&b.dataset.piece===kindOf(chosen)))
   b.classList.toggle('used',countParts(b.dataset.piece)>0)
  }
  for(const kind of ['pane','door']){
@@ -240,7 +240,7 @@ function decorate(back){
  chosen=null;placing=false;undo=[]
  modal('<div class="studio"><canvas id="board" aria-label="My gingerbread house" width="1000" height="1000"></canvas><div class="tools"><h2>My gingerbread house</h2>'+
  counter('pane','Windows')+counter('door','Doors')+
- '<p>'+(s.done.length?'Pick a sweet and tap the house. Pick it again to add another.':'Add windows and doors. Deliver gifts to earn sweets!')+'</p><div class="tray">'+s.done.map(i=>'<button data-piece="candy'+i+'" title="'+candies[i]+'">'+picture('candy'+i,candies[i])+'</button>').join('')+'</div>'+
+ '<p>'+(s.done.length?'Pick a sweet once. Tap empty spots to add copies. Drag a sweet to move it.':'Add windows and doors. Deliver gifts to earn sweets!')+'</p><div class="tray">'+s.done.map(i=>'<button data-piece="candy'+i+'" title="'+candies[i]+'">'+picture('candy'+i,candies[i])+'</button>').join('')+'</div>'+
  '<div class="inspector"><strong id="partName"></strong>'+slider('size','Size',30,210,100)+slider('angle','Turn',-180,180,0)+'</div><button id="erase">Remove</button><button id="undo">Undo</button>'+btn('photo','Save picture')+btn(back,back==='finishGame'?'Light it up!':'Done','red')+'</div></div>')
  const board=$('#board')
  for(const kind of ['pane','door']){
@@ -286,7 +286,7 @@ function decorate(back){
   if(x<0||x>1||y<0||y>1)return
   if(!current())pieces.push(makePiece(chosen,x,y))
   const p=current()
-  p.x=x+dragPart.dx;p.y=y+dragPart.dy;contain(p);placing=false;refreshCookie()
+  p.x=x+dragPart.dx;p.y=y+dragPart.dy;contain(p);refreshCookie()
  }
  function end(e){
   if(!dragPart||dragPart.pointer!==e.pointerId)return
@@ -299,8 +299,8 @@ function decorate(back){
  }
  board.onpointerdown=e=>{
   const p=hit(...point(e))
-  if(placing&&chosen)start(e,chosen,true)
-  else if(p)start(e,p.id,false)
+  if(p){placing=false;start(e,p.id,false)}
+  else if(placing&&chosen)start(e,newPartId(kindOf(chosen)),true)
   else{chosen=null;refreshCookie()}
  }
  for(const el of [board,...dlg.querySelectorAll('[data-piece]')]){
