@@ -119,7 +119,8 @@ function route(){
   const total=lesson?(l===s.l?lesson.pool.length:lesson.stops[l]?.pool.length||lesson.amount):5
   return '<button data-a="l'+l+'" aria-current="'+(s.l===l)+'"><span>'+name+'<br>'+count+' / '+total+'</span></button>'
  }).join('')
- modal('<div class="route">'+btn('close','×','close')+'<h2>Santa’s journey</h2><p>Tap a place to fly there!</p><div class="islands">'+picture('map','')+stops+'</div>'+(lesson?'':btn('bake','My gingerbread house · '+s.done.length+'/15','red'))+'</div>')
+ const house=btn('bake','My gingerbread house'+(lesson?'':' · '+s.done.length+'/15'),'red')
+ modal('<div class="route">'+btn('close','×','close')+'<h2>Santa’s journey</h2>'+house+'<p>Tap a place to fly there!</p><div class="islands">'+picture('map','')+stops+'</div></div>')
 }
 function travel(l){
  if(l===s.l)return
@@ -230,18 +231,20 @@ function slider(key,label,min,max,value){
 }
 function decorate(back){
  returning=back
- if(!Array.isArray(s.design)){
-  s.design=[]
-  if(s.icing){
-   s.design.push(makePiece('pane-0',.25,.66),makePiece('pane-1',.75,.66),makePiece('door-0',.5,.72))
-   for(const id of s.done)if(Array.isArray(s.icing[id])&&s.icing[id].length===2&&s.icing[id].every(Number.isFinite))s.design.push(makePiece('candy'+id,...s.icing[id]))
+ const owner=lesson||s
+ const earned=lesson?[...lesson.sweets]:s.done
+ if(!Array.isArray(owner.design)){
+  owner.design=[]
+  if(!lesson&&s.icing){
+   owner.design.push(makePiece('pane-0',.25,.66),makePiece('pane-1',.75,.66),makePiece('door-0',.5,.72))
+   for(const id of s.done)if(Array.isArray(s.icing[id])&&s.icing[id].length===2&&s.icing[id].every(Number.isFinite))owner.design.push(makePiece('candy'+id,...s.icing[id]))
   }
  }
- pieces=s.design
+ pieces=owner.design
  chosen=null;placing=false;undo=[]
  modal('<div class="studio"><canvas id="board" aria-label="My gingerbread house" width="1000" height="1000"></canvas><div class="tools"><h2>My gingerbread house</h2>'+
  counter('pane','Windows')+counter('door','Doors')+
- '<p>'+(s.done.length?'Tap a sweet to add one. Tap again for more. Drag to move.':'Add windows and doors. Deliver gifts to earn sweets!')+'</p><div class="tray">'+s.done.map(i=>'<button data-piece="candy'+i+'" title="'+candies[i]+'">'+picture('candy'+i,candies[i])+'</button>').join('')+'</div>'+
+ '<p>'+(earned.length?'Tap a sweet to add one. Tap again for more. Drag to move.':'Add windows and doors. Deliver gifts to earn sweets!')+'</p><div class="tray">'+earned.map(i=>'<button data-piece="candy'+i+'" title="'+candies[i]+'">'+picture('candy'+i,candies[i])+'</button>').join('')+'</div>'+
  '<div class="inspector"><strong id="partName"></strong>'+slider('size','Size',30,210,100)+slider('angle','Turn',-180,180,0)+'</div><button id="duplicate">+ Copy</button><button id="erase">Remove</button><button id="undo">Undo</button>'+btn('photo','Save picture')+btn(back,back==='finishGame'?'Light it up!':'Done','red')+'</div></div>')
  const board=$('#board')
  for(const kind of ['pane','door']){
@@ -267,7 +270,7 @@ function decorate(back){
  $('#erase').onclick=()=>removePart(current())
  $('#undo').onclick=()=>{
   const last=undo.pop();if(!last)return
-  pieces=s.design=JSON.parse(last.data);chosen=last.chosen;placing=false
+  pieces=owner.design=JSON.parse(last.data);chosen=last.chosen;placing=false
   save();refreshCookie()
  }
  for(const key of ['size','angle']){
@@ -398,7 +401,7 @@ function startLesson(){
   const order=$('#mix').checked?shuffle([...group]):group
   group.forEach((id,k)=>bank[id]=makeTask(order[k]))
  }
- lesson={original:s,saved,words,teams:$('#teams').checked,bank,pool:pool.slice(0,amount),amount,stops:{}}
+ lesson={sweets:new Set(),original:s,saved,words,teams:$('#teams').checked,bank,pool:pool.slice(0,amount),amount,stops:{}}
  dlg.close();restartLesson(l)
 }
 function lessonEnd(){
@@ -554,7 +557,7 @@ function answer(a){
 function deliver(i){
  if(s.done.includes(i))return
  s.pending=s.pending.filter(n=>n!==i)
- if(lesson)lesson.scores[s.done.length%2]++
+ if(lesson){lesson.scores[s.done.length%2]++;lesson.sweets.add(i)}
  s.done.push(i);anim['h'+i]=t
  burst(X(i),Y(i));save();hud();tone(784,1047,1319,1568)
  if(complete(s.l)){finish=t+(s.done.length===15?4:1.6);keys={};toast('Merry Christmas!',4)}

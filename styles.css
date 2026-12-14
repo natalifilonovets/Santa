@@ -120,3 +120,13 @@ footer:has(.telegram){left:auto;right:3%;bottom:max(2%,env(safe-area-inset-botto
 @media(max-aspect-ratio:1/1){
  section:has(h1){top:calc(68% - 30px);max-height:calc(62% - 60px)}
 }
+
+.route h2{margin:4px 38px 8px}
+.route p{margin:10px 0}
+.route [data-a=bake]{max-width:100%;margin:4px 0}
+@media(max-height:540px){
+ dialog:has(.route){padding:6px 12px}
+ .route h2,.route p{display:none}
+ .route [data-a=bake]{max-width:calc(100% - 78px);font-size:14px;padding:4px 9px;margin:0 0 10px}
+ .route .islands{width:min(100%,calc((95dvh - 84px)*1.77));margin-bottom:0}
+}
